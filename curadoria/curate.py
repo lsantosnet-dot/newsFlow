@@ -24,7 +24,7 @@ from pydantic import BaseModel, ValidationError
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
 # Modelo reserva, usado nas tentativas pares quando o principal falha (ex.: 503
 # por alta demanda). GEMINI_FALLBACK_MODEL=off desativa o fallback.
-DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash-lite"
+DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 MAX_RETRIES = 5
 INITIAL_BACKOFF_SECONDS = 2.0
 MAX_BACKOFF_SECONDS = 30.0
