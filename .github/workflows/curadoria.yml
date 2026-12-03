@@ -61,6 +61,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Ajustes opcionais via Settings → Secrets and variables → Actions → Variables.
           # Vazio = padrão do código (ver README).
+          # Modelo principal e reserva do Gemini (vazio = padrão do código).
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL }}
           MAX_ITEMS_PER_PROFILE_PER_RUN: ${{ vars.MAX_ITEMS_PER_PROFILE_PER_RUN }}
           CURATION_BATCH_SIZE: ${{ vars.CURATION_BATCH_SIZE }}
           CURATION_RAW_CONTENT_MAX_CHARS: ${{ vars.CURATION_RAW_CONTENT_MAX_CHARS }}

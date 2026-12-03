@@ -264,7 +264,10 @@ de editar os critérios de vários perfis. Se apertar, reduza
 
 O pipeline usa o modelo `gemini-3.1-flash-lite` por padrão (tier gratuito, ~1000
 req/dia, 15 req/min). Se precisar trocar de modelo, defina a variável de
-ambiente/secret `GEMINI_MODEL`.
+ambiente/secret `GEMINI_MODEL` (no Actions: variável `GEMINI_MODEL` em
+*Settings → Secrets and variables → Actions → Variables*). Em erro de API (ex.: 503
+por alta demanda) o pipeline tenta até 5 vezes, alternando com o modelo reserva
+`GEMINI_FALLBACK_MODEL` (padrão `gemini-2.5-flash-lite`; vazio desativa).
 
 ---
 

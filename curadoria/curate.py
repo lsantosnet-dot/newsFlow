@@ -22,8 +22,12 @@ from google.genai import types
 from pydantic import BaseModel, ValidationError
 
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
-MAX_RETRIES = 3
+# Modelo reserva, usado nas tentativas pares quando o principal falha (ex.: 503
+# por alta demanda). Vazio em GEMINI_FALLBACK_MODEL desativa o fallback.
+DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash-lite"
+MAX_RETRIES = 5
 INITIAL_BACKOFF_SECONDS = 2.0
+MAX_BACKOFF_SECONDS = 30.0
 
 # Teto de tempo para a curadoria via Gemini. O job do GitHub Actions tem um
 # timeout de 15 min (ver .github/workflows/curadoria.yml); quando o Gemini
@@ -160,6 +164,18 @@ def get_client() -> genai.Client:
 
 def _model_name() -> str:
     return os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
+
+
+def _fallback_model_name() -> str:
+    return os.environ.get("GEMINI_FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL).strip()
+
+
+def _model_for_attempt(attempt: int) -> str:
+    """Tentativas ímpares usam o modelo principal; as pares, o reserva (se houver)."""
+    fallback = _fallback_model_name()
+    if attempt % 2 == 0 and fallback:
+        return fallback
+    return _model_name()
 
 
 def _request_delay_seconds() -> float:
@@ -302,11 +318,13 @@ _sleep = time.sleep
 _rate_limiter = _RateLimiter()
 
 
-def _request_batch(items: list[dict], system_prompt: str) -> dict[int, ArticleCuration]:
+def _request_batch(
+    items: list[dict], system_prompt: str, model: str | None = None
+) -> dict[int, ArticleCuration]:
     """Uma chamada ao Gemini para um lote. Levanta exceção em erro de API/JSON."""
     _rate_limiter.wait()
     response = get_client().models.generate_content(
-        model=_model_name(),
+        model=model or _model_name(),
         contents=build_batch_prompt(items),
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
@@ -348,7 +366,7 @@ def curate_batch(
 
         subset = [items[i] for i in positions]
         try:
-            got = _request_batch(subset, system_prompt)
+            got = _request_batch(subset, system_prompt, _model_for_attempt(attempt))
         except Exception as exc:  # noqa: BLE001 - queremos capturar qualquer falha de API/parsing
             if attempt >= MAX_RETRIES:
                 print(
@@ -364,10 +382,11 @@ def curate_batch(
                 )
                 queue[:0] = [(positions[:half], attempt + 1), (positions[half:], attempt + 1)]
                 continue
-            wait = INITIAL_BACKOFF_SECONDS * (2 ** (attempt - 1))
+            wait = min(INITIAL_BACKOFF_SECONDS * (2 ** (attempt - 1)), MAX_BACKOFF_SECONDS)
             print(
-                f"[curate] Tentativa {attempt}/{MAX_RETRIES} falhou para lote de {len(positions)} itens: "
-                f"{exc}. Aguardando {wait:.1f}s antes de retry."
+                f"[curate] Tentativa {attempt}/{MAX_RETRIES} ({_model_for_attempt(attempt)}) falhou para "
+                f"lote de {len(positions)} itens: {exc}. Aguardando {wait:.1f}s antes de retry "
+                f"com {_model_for_attempt(attempt + 1)}."
             )
             _sleep(wait)
             queue.insert(0, (positions, attempt + 1))

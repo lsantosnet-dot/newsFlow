@@ -140,7 +140,7 @@ def test_api_error_retries_with_backoff_then_gives_up(fake_gemini, monkeypatch):
 
     assert results == [None, None]
     assert len(fake_gemini.calls) == curate.MAX_RETRIES
-    assert sleeps == [2.0, 4.0]
+    assert sleeps == [2.0, 4.0, 8.0, 16.0]
 
 
 def test_api_error_then_success(fake_gemini):
@@ -196,3 +196,27 @@ def test_parse_rejects_ambiguous_numbering():
     text = json.dumps([curation_entry(0, "A"), curation_entry(2, "C"), curation_entry(2, "C2")])
     with pytest.raises(curate.InvalidBatchResponse):
         curate.parse_batch_response(text, 3)
+
+
+def test_retries_alternate_primary_and_fallback_model(fake_gemini, monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "primario")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "reserva")
+    models = []
+    original = fake_gemini._generate
+
+    def generate(model, contents, config):
+        models.append(model)
+        return original(model, contents, config)
+
+    fake_gemini.models.generate_content = generate
+    fake_gemini.handler = lambda contents, call: (_ for _ in ()).throw(RuntimeError("503"))
+
+    curate.curate_batch([make_item("A")], "sys")
+
+    assert models == ["primario", "reserva", "primario", "reserva", "primario"]
+
+
+def test_empty_fallback_model_disables_fallback(fake_gemini, monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "primario")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "")
+    assert {curate._model_for_attempt(n) for n in range(1, 6)} == {"primario"}
