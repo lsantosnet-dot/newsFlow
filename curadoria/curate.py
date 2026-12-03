@@ -23,7 +23,7 @@ from pydantic import BaseModel, ValidationError
 
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
 # Modelo reserva, usado nas tentativas pares quando o principal falha (ex.: 503
-# por alta demanda). Vazio em GEMINI_FALLBACK_MODEL desativa o fallback.
+# por alta demanda). GEMINI_FALLBACK_MODEL=off desativa o fallback.
 DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash-lite"
 MAX_RETRIES = 5
 INITIAL_BACKOFF_SECONDS = 2.0
@@ -163,11 +163,13 @@ def get_client() -> genai.Client:
 
 
 def _model_name() -> str:
-    return os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
+    return os.environ.get("GEMINI_MODEL", "").strip() or DEFAULT_MODEL
 
 
 def _fallback_model_name() -> str:
-    return os.environ.get("GEMINI_FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL).strip()
+    # Vazio (variável do Actions não definida) = padrão; "off"/"none" desativa.
+    value = os.environ.get("GEMINI_FALLBACK_MODEL", "").strip() or DEFAULT_FALLBACK_MODEL
+    return "" if value.lower() in ("off", "none") else value
 
 
 def _model_for_attempt(attempt: int) -> str:

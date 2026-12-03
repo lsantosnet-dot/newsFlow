@@ -218,5 +218,14 @@ def test_retries_alternate_primary_and_fallback_model(fake_gemini, monkeypatch):
 
 def test_empty_fallback_model_disables_fallback(fake_gemini, monkeypatch):
     monkeypatch.setenv("GEMINI_MODEL", "primario")
-    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "off")
     assert {curate._model_for_attempt(n) for n in range(1, 6)} == {"primario"}
+
+
+def test_empty_env_vars_use_defaults(monkeypatch):
+    # O workflow repassa as variáveis do Actions como "" quando não existem.
+    monkeypatch.setenv("GEMINI_MODEL", "")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "")
+    assert curate._model_name() == curate.DEFAULT_MODEL
+    assert curate._model_for_attempt(1) == curate.DEFAULT_MODEL
+    assert curate._model_for_attempt(2) == curate.DEFAULT_FALLBACK_MODEL
